@@ -1,0 +1,141 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+const { time } = require("@nomicfoundation/hardhat-network-helpers");
+const vector = require("../test-vectors/account-device-v2.json");
+
+describe("AccountKeyDirectoryV2", function () {
+  let directory;
+  let relayer;
+  let device;
+  let bootstrap;
+  let newDevice;
+  let recoveredDevice;
+  let recoveryAuthority;
+  let domain;
+
+  beforeEach(async function () {
+    [relayer] = await ethers.getSigners();
+    const Directory = await ethers.getContractFactory("AccountKeyDirectoryV2");
+    directory = await Directory.deploy(
+      vector.addresses.bootstrapAuthority,
+      vector.lifecycleAddresses.recoveryAuthority,
+      ethers.ZeroAddress,
+    );
+    await directory.waitForDeployment();
+    device = new ethers.Wallet("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
+    bootstrap = new ethers.Wallet("0x59c6995e998f97a5a0044976f0945389dc9e86dae88c7a8412ae2f61a7a8f7e0");
+    newDevice = new ethers.Wallet(`0x${"22".repeat(32)}`);
+    recoveredDevice = new ethers.Wallet(`0x${"33".repeat(32)}`);
+    recoveryAuthority = new ethers.Wallet(`0x${"55".repeat(32)}`);
+    domain = {
+      name: "DigitalOwnershipAccountKeyDirectory",
+      version: "2",
+      chainId: 31337,
+      verifyingContract: await directory.getAddress(),
+    };
+  });
+
+  async function signatures() {
+    const enrollment = vector.initialEnrollment.value;
+    const addition = vector.keyAddition.value;
+    const revocation = vector.keyRevocation.value;
+    const recovery = vector.accountRecovery.value;
+    return {
+      enrollment,
+      enrollmentDevice: await device.signTypedData(domain, vector.initialEnrollment.deviceTypes, enrollment),
+      enrollmentBootstrap: await bootstrap.signTypedData(domain, vector.initialEnrollment.bootstrapTypes, enrollment),
+      addition,
+      additionAuthorizer: await device.signTypedData(domain, vector.keyAddition.authorizingTypes, addition),
+      additionPossession: await newDevice.signTypedData(domain, vector.keyAddition.newKeyPossessionTypes, addition),
+      revocation,
+      revocationAuthorizer: await newDevice.signTypedData(domain, vector.keyRevocation.types, revocation),
+      recovery,
+      recoveryPossession: await recoveredDevice.signTypedData(domain, vector.accountRecovery.newKeyPossessionTypes, recovery),
+      recoveryAuthority: await recoveryAuthority.signTypedData(domain, vector.accountRecovery.recoveryAuthorityTypes, recovery),
+    };
+  }
+
+  it("records an initial key, replacement, revocation, and recovery history", async function () {
+    const signed = await signatures();
+    const enrollment = signed.enrollment;
+    await directory.enrollInitialKey(
+      enrollment,
+      signed.enrollmentDevice,
+      signed.enrollmentBootstrap,
+    );
+    expect(await directory.isActive(vector.emailClaimHash, vector.addresses.device)).to.equal(true);
+    expect(await directory.isActiveWithRole(vector.emailClaimHash, vector.addresses.device, 1)).to.equal(true);
+    expect(await directory.nextNonce(vector.emailClaimHash)).to.equal(1);
+
+    await directory.addKey(
+      signed.addition,
+      signed.additionAuthorizer,
+      signed.additionPossession,
+    );
+    expect(await directory.isActive(vector.emailClaimHash, vector.lifecycleAddresses.newDevice)).to.equal(true);
+    expect(await directory.isActiveWithRole(vector.emailClaimHash, vector.lifecycleAddresses.newDevice, 1)).to.equal(true);
+    expect(await directory.nextNonce(vector.emailClaimHash)).to.equal(2);
+
+    const newDeviceHistoricTime = await time.latest();
+
+    await directory.revokeKey(signed.revocation, signed.revocationAuthorizer);
+    expect(await directory.isActive(vector.emailClaimHash, vector.addresses.device)).to.equal(false);
+    expect(await directory.isActive(vector.emailClaimHash, vector.lifecycleAddresses.newDevice)).to.equal(true);
+    expect(await directory.nextNonce(vector.emailClaimHash)).to.equal(3);
+
+    await directory.recoverAccount(
+      signed.recovery,
+      signed.recoveryPossession,
+      signed.recoveryAuthority,
+    );
+    expect(await directory.accountEpoch(vector.emailClaimHash)).to.equal(2);
+    expect(await directory.isActive(vector.emailClaimHash, vector.lifecycleAddresses.newDevice)).to.equal(false);
+    expect(await directory.isActive(vector.emailClaimHash, vector.lifecycleAddresses.recoveredDevice)).to.equal(true);
+    expect(await directory.nextNonce(vector.emailClaimHash)).to.equal(4);
+    expect(await directory.wasActiveAt(vector.emailClaimHash, vector.lifecycleAddresses.newDevice, 1, newDeviceHistoricTime)).to.equal(true);
+    expect(await directory.wasActiveAt(vector.emailClaimHash, vector.lifecycleAddresses.newDevice, 1, await time.latest())).to.equal(true);
+    await time.increase(1);
+    expect(await directory.wasActiveAt(vector.emailClaimHash, vector.lifecycleAddresses.newDevice, 1, await time.latest())).to.equal(false);
+  });
+
+  it("rejects a replayed lifecycle request", async function () {
+    const signed = await signatures();
+    await directory.enrollInitialKey(signed.enrollment, signed.enrollmentDevice, signed.enrollmentBootstrap);
+    await expect(
+      directory.enrollInitialKey(
+        signed.enrollment,
+        signed.enrollmentDevice,
+        signed.enrollmentBootstrap,
+      ),
+    ).to.be.revertedWithCustomError(directory, "AccountAlreadyInitialized");
+  });
+
+  it("becomes read-only and inactive only after retirement", async function () {
+    const signed = await signatures();
+    await directory.enrollInitialKey(signed.enrollment, signed.enrollmentDevice, signed.enrollmentBootstrap);
+    await expect(directory.renounceOwnership()).to.be.revertedWithCustomError(directory, "MustRetireBeforeRenouncingOwnership");
+    await directory.retire("0x0000000000000000000000000000000000000001");
+    expect(await directory.isActive(vector.emailClaimHash, vector.addresses.device)).to.equal(false);
+    await expect(directory.addKey(signed.addition, signed.additionAuthorizer, signed.additionPossession)).to.be.revertedWithCustomError(directory, "DirectoryIsRetired");
+    await directory.renounceOwnership();
+    expect(await directory.owner()).to.equal(ethers.ZeroAddress);
+  });
+
+  it("requires an approval device to add another key", async function () {
+    const signed = await signatures();
+    await directory.enrollInitialKey(signed.enrollment, signed.enrollmentDevice, signed.enrollmentBootstrap);
+    const pipeline = new ethers.Wallet(`0x${"66".repeat(32)}`);
+    const pipelineAddition = { ...signed.addition, newDevice: pipeline.address, role: 2, nonce: "1" };
+    await directory.addKey(
+      pipelineAddition,
+      await device.signTypedData(domain, vector.keyAddition.authorizingTypes, pipelineAddition),
+      await pipeline.signTypedData(domain, vector.keyAddition.newKeyPossessionTypes, pipelineAddition),
+    );
+    const attemptedAddition = { ...pipelineAddition, authorizingDevice: pipeline.address, newDevice: newDevice.address, role: 3, nonce: "2" };
+    await expect(directory.addKey(
+      attemptedAddition,
+      await pipeline.signTypedData(domain, vector.keyAddition.authorizingTypes, attemptedAddition),
+      await newDevice.signTypedData(domain, vector.keyAddition.newKeyPossessionTypes, attemptedAddition),
+    )).to.be.revertedWithCustomError(directory, "InactiveApprovalKey");
+  });
+});

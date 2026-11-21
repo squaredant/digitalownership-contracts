@@ -1,0 +1,74 @@
+# DigitalOwnership contracts
+
+Canonical Solidity source, generated ABI artifacts, deployment manifests, and
+protocol data dictionaries for DigitalOwnership V2.
+
+This repository is intentionally narrow. It does not contain application
+accounts, payment/credit logic, browser key storage, WordPress code, or CLI
+workflows. Those clients consume a pinned contract release and the deployment
+manifest for their network.
+
+## Contents
+
+| Path | Purpose |
+| --- | --- |
+| [`contracts/`](contracts/) | Solidity source and the canonical contract data dictionaries. |
+| [`abi/`](abi/) | Generated public ABI JSON, committed with each release. |
+| [`test/`](test/) | Unit tests for key lifecycle and V2 registration authorization. |
+| [`test-vectors/`](test-vectors/) | Deterministic V2 EIP-712 and request test vectors. |
+| [`deployments/`](deployments/) | Versioned network addresses and predecessor/successor relationships. |
+| [`docs/RELEASE-POLICY.md`](docs/RELEASE-POLICY.md) | Rules for immutable public contract releases. |
+
+## Protocol roles
+
+```mermaid
+flowchart LR
+    A[Approval device] -->|authorizes device lifecycle| D[AccountKeyDirectoryV2]
+    P[Pipeline device] -->|signs exact file request| R[DigitalOwnershipRegistryV2]
+    A -->|approves exact Pipeline request| R
+    G[Delegated device] -->|signs unattended request| R
+    R -->|checks current/historic role| D
+```
+
+`AccountKeyDirectoryV2` records public device-key lifecycle history.
+`DigitalOwnershipRegistryV2` records file-fingerprint commitments only after
+the required device signatures are valid. The file, plaintext email, private
+keys, passphrases, account credentials, and credits are not contract data.
+
+## Canonical references
+
+- [AccountKeyDirectoryV2 data dictionary](contracts/AccountKeyDirectoryV2.data-dictionary.md)
+- [DigitalOwnershipRegistryV2 data dictionary](contracts/DigitalOwnershipRegistryV2.data-dictionary.md)
+- [Release policy](docs/RELEASE-POLICY.md)
+- [Arbitrum Sepolia staging manifest](deployments/arbitrum-sepolia.json)
+
+## Build and test
+
+```bash
+npm ci
+npm run compile
+npm run build:abi
+npm test
+```
+
+To deploy a fresh staging pair, copy `.env.example` to `.env`, provide the
+required values, then run:
+
+```bash
+npm run deploy:v2:arbitrum-sepolia
+```
+
+Deployment is an operator action. Review constructor authorities, ownership,
+explorer verification, and the release policy before broadcasting.
+
+## Client integration
+
+Applications should pin a release tag, for example:
+
+```text
+https://github.com/squaredant/digitalownership-contracts/tree/v2.0.0
+```
+
+They should record the matching contract addresses from the network deployment
+manifest. Do not use a Git submodule: it complicates application installation
+without improving on a pinned tag and verified ABI.

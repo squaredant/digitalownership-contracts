@@ -1,0 +1,196 @@
+{
+  "schema": "digitalownership-account-device-v2-test-vector-v1",
+  "normalizedEmail": "digitalownership@example.test",
+  "sourceFingerprintSha512": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "sourceFingerprintCommitment": "0xeba894add7d9413f8149e635b77a1d7a1d342b6568a97667bb742fac49049f6b",
+  "emailClaimHash": "0xf182824661d9bb781644bdbbb6472886c5a4a271440f3ab6b8f4807375907e96",
+  "registryKey": {
+    "type": "DigitalOwnershipRegistryV2.registrationKey(bytes32 sourceFingerprintCommitment,bytes32 emailClaimHash)",
+    "typeHash": "0xd002aa82fd2602b3804204ab763006872e180ab5d5358be2af0bb218a8b8dc2e",
+    "value": "0x917ee183c3f9d984d017c66b350ce7a48f0c68064b6fe58ca1c19c40309658ed"
+  },
+  "addresses": {
+    "device": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "bootstrapAuthority": "0x98FF15D06bB2b84e48Efa273B9C8c10B8d774278",
+    "directoryAddress": "0x1000000000000000000000000000000000000001",
+    "registryAddress": "0x1000000000000000000000000000000000000002"
+  },
+  "registration": {
+    "domain": {
+      "name": "DigitalOwnershipRegistry",
+      "version": "2",
+      "chainId": 421614,
+      "verifyingContract": "0x1000000000000000000000000000000000000002"
+    },
+    "types": {
+      "Registration": [
+        { "name": "sourceFingerprintCommitment", "type": "bytes32" },
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "deviceAddress", "type": "address" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "value": {
+      "sourceFingerprintCommitment": "0xeba894add7d9413f8149e635b77a1d7a1d342b6568a97667bb742fac49049f6b",
+      "emailClaimHash": "0xf182824661d9bb781644bdbbb6472886c5a4a271440f3ab6b8f4807375907e96",
+      "deviceAddress": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "nonce": "0",
+      "deadline": 1800000000
+    },
+    "signature": "0xdea1498369c4f4b416cec162618a58e96dda27b690a7e620bb1ea33514fdfc7166db182aea001a843db4728d6467ae3afdecf1f74ecfdbc50d4b3a82a6c425361b",
+    "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+  },
+  "initialEnrollment": {
+    "domain": {
+      "name": "DigitalOwnershipAccountKeyDirectory",
+      "version": "2",
+      "chainId": 421614,
+      "verifyingContract": "0x1000000000000000000000000000000000000001"
+    },
+    "deviceTypes": {
+      "InitialKeyEnrollment": [
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "deviceAddress", "type": "address" },
+        { "name": "expiresAt", "type": "uint64" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "bootstrapTypes": {
+      "InitialKeyAuthorization": [
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "deviceAddress", "type": "address" },
+        { "name": "expiresAt", "type": "uint64" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "value": {
+      "emailClaimHash": "0xf182824661d9bb781644bdbbb6472886c5a4a271440f3ab6b8f4807375907e96",
+      "deviceAddress": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "expiresAt": 1831536000,
+      "nonce": "0",
+      "deadline": 1800000000
+    },
+    "deviceSignature": "0x853192265d82ac40f89d1931729d5411be14c565f795e0f76e00e159382a2e065460e4c30f712856487a60fb42b9852f82c1a584f5eb8b8488cff841be3dd6e81b",
+    "bootstrapSignature": "0x988a1a9ced7e0b63379c0a8a7e85f21d93457d7efa8cce7105d9bd8dbfe6afb102f4a3d03f5e51f80baf47c09472ee4acb4e39d48b9c3861a3d96691cd79f2161c",
+    "deviceSigner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "bootstrapSigner": "0x98FF15D06bB2b84e48Efa273B9C8c10B8d774278"
+  },
+  "keyAddition": {
+    "value": {
+      "emailClaimHash": "0xf182824661d9bb781644bdbbb6472886c5a4a271440f3ab6b8f4807375907e96",
+      "authorizingDevice": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "newDevice": "0x1563915e194D8CfBA1943570603F7606A3115508",
+      "newDeviceExpiresAt": 1831536000,
+      "role": 1,
+      "nonce": "1",
+      "deadline": 1800000000
+    },
+    "authorizingTypes": {
+      "KeyAddition": [
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "authorizingDevice", "type": "address" },
+        { "name": "newDevice", "type": "address" },
+        { "name": "newDeviceExpiresAt", "type": "uint64" },
+        { "name": "role", "type": "uint8" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "newKeyPossessionTypes": {
+      "NewKeyPossession": [
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "authorizingDevice", "type": "address" },
+        { "name": "newDevice", "type": "address" },
+        { "name": "newDeviceExpiresAt", "type": "uint64" },
+        { "name": "role", "type": "uint8" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "authorizingSignature": "0xc066c2d488037949376ec51253cec38a9b739cced65529f1f4bae3169042fcfc58ecab431f32b4c0b3c6ca55d9d663861db7d41820e6496912f6be952d20f8251c",
+    "newKeyPossessionSignature": "0xa8685957c18407ecde3a9f84f7babb4f5e7d9dbabf6a003a59788eb18db7d26847ba3522cc4578683d82ad00223a91f15a0bbab710a050acc2eea944071bc2971b"
+  },
+  "keyRevocation": {
+    "value": {
+      "emailClaimHash": "0xf182824661d9bb781644bdbbb6472886c5a4a271440f3ab6b8f4807375907e96",
+      "authorizingDevice": "0x1563915e194D8CfBA1943570603F7606A3115508",
+      "deviceToRevoke": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "nonce": "2",
+      "deadline": 1800000000
+    },
+    "types": {
+      "KeyRevocation": [
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "authorizingDevice", "type": "address" },
+        { "name": "deviceToRevoke", "type": "address" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "signature": "0x5c2580a1b0db8c7a3abaa146b92bca1c0b8e8c2dea505b895249466e735694b83d2029a06a78b78c4e0d3e83fd9ab0824f80c3caf79e51d19bc68e6f02c5ef831b"
+  },
+  "accountRecovery": {
+    "value": {
+      "emailClaimHash": "0xf182824661d9bb781644bdbbb6472886c5a4a271440f3ab6b8f4807375907e96",
+      "newDevice": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+      "newDeviceExpiresAt": 1831536000,
+      "nonce": "3",
+      "deadline": 1800000000
+    },
+    "newKeyPossessionTypes": {
+      "RecoveryKeyPossession": [
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "newDevice", "type": "address" },
+        { "name": "newDeviceExpiresAt", "type": "uint64" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "recoveryAuthorityTypes": {
+      "AccountRecoveryAuthorization": [
+        { "name": "emailClaimHash", "type": "bytes32" },
+        { "name": "newDevice", "type": "address" },
+        { "name": "newDeviceExpiresAt", "type": "uint64" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint64" }
+      ]
+    },
+    "newKeyPossessionSignature": "0x03a12129432524b82c4de5112f7190c6f6ef81066d8139aba90b18663ba07ae870aa701bfd5a56c9f4fc6dae4500c83fcaed822c904037a692ef0ea105bb0e1f1b",
+    "recoveryAuthoritySignature": "0xfe43f42f4e775e5dad6a1fb008202c49e66d82eb2e560888187d7829546ac1772da9f13b6f75934eb74527934ab5df5c0cdc49ce4335a48db5b945b7528a622b1b"
+  },
+  "lifecycleAddresses": {
+    "newDevice": "0x1563915e194D8CfBA1943570603F7606A3115508",
+    "recoveredDevice": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+    "recoveryAuthority": "0xe1fAE9b4fAB2F5726677ECfA912d96b0B683e6a9",
+    "wrongSigner": "0x7564105E977516C53bE337314c7E53838967bDaC"
+  },
+  "invalidCases": {
+    "expiredDeadline": 1700000000,
+    "replay": {
+      "firstAcceptedNonce": "0",
+      "replayedNonce": "0",
+      "expectedError": "InvalidNonce"
+    },
+    "keyExpiry": {
+      "expiresAt": 1831536000,
+      "evaluatedAt": 1831536001,
+      "expectedActive": false
+    },
+    "wrongDomain": {
+      "name": "DigitalOwnershipAccountKeyDirectory",
+      "version": "2",
+      "chainId": 42161,
+      "verifyingContract": "0x1000000000000000000000000000000000000001"
+    },
+    "wrongContractDomain": {
+      "name": "DigitalOwnershipAccountKeyDirectory",
+      "version": "2",
+      "chainId": 421614,
+      "verifyingContract": "0x1000000000000000000000000000000000000003"
+    },
+    "wrongSignerRegistrationSignature": "0xd48d49e341c4cccb6491080eaf060655999e98b33944cb4ad983bf9cff14546f535cfd7a041e09ed5b965c3e168c56f669ebdc5e8658126c06c8faf0ac36ca721b"
+  }
+}

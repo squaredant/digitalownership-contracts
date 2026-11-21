@@ -1,0 +1,27 @@
+{
+  "schema": "digitalownership-v2-contract-deployment-v1",
+  "network": "arbitrum-sepolia",
+  "chainId": 421614,
+  "status": "staging",
+  "sourceRelease": "unreleased",
+  "accountKeyDirectory": {
+    "contract": "AccountKeyDirectoryV2",
+    "address": "0xcdC3fcE7464491e89da6BCD0e4fdD9df94403cEC",
+    "deploymentTransactionHash": null,
+    "deploymentBlock": null,
+    "previousDirectory": "0x0000000000000000000000000000000000000000"
+  },
+  "registry": {
+    "contract": "DigitalOwnershipRegistryV2",
+    "address": "0xD6c7ef31A875a4D10ae81C32cc617f902f991c87",
+    "deploymentTransactionHash": null,
+    "deploymentBlock": null,
+    "previousRegistry": "0x0000000000000000000000000000000000000000",
+    "accountKeyDirectory": "0xcdC3fcE7464491e89da6BCD0e4fdD9df94403cEC"
+  },
+  "notes": [
+    "This is the active Arbitrum Sepolia staging pair.",
+    "Record the canonical deployment transactions and blocks before creating the first public release tag.",
+    "Do not use these staging addresses in production clients."
+  ]
+}

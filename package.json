@@ -1,0 +1,36 @@
+{
+  "name": "@squaredant/digitalownership-contracts",
+  "version": "2.0.0-staging.1",
+  "private": false,
+  "description": "Canonical Solidity contracts, ABIs, deployment manifests, and protocol references for DigitalOwnership V2.",
+  "license": "MIT",
+  "type": "commonjs",
+  "files": [
+    "contracts",
+    "abi",
+    "deployments",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "compile": "hardhat compile",
+    "build:abi": "npm run compile && node scripts/buildAbis.js",
+    "test": "hardhat test",
+    "clean": "hardhat clean",
+    "deploy:v2:arbitrum-sepolia": "node scripts/requireNetworkEnv.js arbitrumSepolia && hardhat run scripts/deployRegistryV2.js --network arbitrumSepolia"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "@nomicfoundation/hardhat-verify": "^2.0.8",
+    "dotenv": "^16.3.1",
+    "ethers": "^6.13.0",
+    "hardhat": "^2.19.1"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.0.0"
+  }
+}
