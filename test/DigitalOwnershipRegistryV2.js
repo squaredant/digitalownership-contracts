@@ -8,10 +8,10 @@ describe("DigitalOwnershipRegistryV2", function () {
   beforeEach(async function () {
     [relayer] = await ethers.getSigners();
     const Directory = await ethers.getContractFactory("AccountKeyDirectoryV2");
-    directory = await Directory.deploy(vector.addresses.bootstrapAuthority, vector.lifecycleAddresses.recoveryAuthority, ethers.ZeroAddress);
+    directory = await Directory.deploy(vector.addresses.bootstrapAuthority, vector.lifecycleAddresses.recoveryAuthority, ethers.ZeroAddress, relayer.address);
     await directory.waitForDeployment();
     const Registry = await ethers.getContractFactory("DigitalOwnershipRegistryV2");
-    registry = await Registry.deploy(await directory.getAddress(), ethers.ZeroAddress);
+    registry = await Registry.deploy(await directory.getAddress(), ethers.ZeroAddress, relayer.address);
     await registry.waitForDeployment();
     device = new ethers.Wallet("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
     bootstrap = new ethers.Wallet("0x59c6995e998f97a5a0044976f0945389dc9e86dae88c7a8412ae2f61a7a8f7e0");
@@ -39,6 +39,25 @@ describe("DigitalOwnershipRegistryV2", function () {
     const request = { ...vector.registration.value, deviceAddress: wallet.address, nonce: "0", ...overrides };
     return [request, await wallet.signTypedData(domain, vector.registration.types, request)];
   }
+
+  it("restricts both registration paths to the current relayer", async function () {
+    const [, replacement] = await ethers.getSigners();
+    const [request, signature] = await signedRequest();
+    await expect(registry.connect(replacement).registerWithDeviceSignature(request, signature))
+      .to.be.revertedWithCustomError(registry, "UnauthorizedRelayer");
+    await expect(registry.connect(replacement).registerWithAccountApproval(request, signature, signature))
+      .to.be.revertedWithCustomError(registry, "UnauthorizedRelayer");
+    await expect(registry.connect(replacement).setRelayer(replacement.address))
+      .to.be.revertedWithCustomError(registry, "OwnableUnauthorizedAccount");
+    await expect(registry.setRelayer(ethers.ZeroAddress))
+      .to.be.revertedWithCustomError(registry, "InvalidRelayer");
+    await expect(registry.setRelayer(replacement.address))
+      .to.emit(registry, "RelayerUpdated").withArgs(relayer.address, replacement.address);
+    expect(await directory.relayer()).to.equal(relayer.address);
+    await expect(registry.registerWithDeviceSignature(request, signature))
+      .to.be.revertedWithCustomError(registry, "UnauthorizedRelayer");
+    await registry.connect(replacement).registerWithDeviceSignature(request, signature);
+  });
 
   it("relays an explicitly delegated registration without making the relayer the registrant", async function () {
     const [request, signature] = await signedRequest();
@@ -114,6 +133,21 @@ describe("DigitalOwnershipRegistryV2", function () {
     expect(await registry.owner()).to.equal(ethers.ZeroAddress);
   });
 
+  it("preserves historical verification after the Directory and Registry retire", async function () {
+    const [request, signature] = await signedRequest();
+    await registry.registerWithDeviceSignature(request, signature);
+    const key = await registry.registryKey(request.sourceFingerprintCommitment, request.emailClaimHash);
+    const before = await registry.getRegistration(key);
+    const [, successor] = await ethers.getSigners();
+    await directory.retire(successor.address);
+    await registry.retire(successor.address);
+    expect(await directory.isActive(request.emailClaimHash, request.deviceAddress)).to.equal(false);
+    expect(await registry.getRegistration(key)).to.deep.equal(before);
+    expect(await directory.wasActiveWithRoleAt(
+      request.emailClaimHash, request.deviceAddress, before.accountEpoch, before.registeredAt, 3,
+    )).to.equal(true);
+  });
+
   it("rejects a malformed signature before registration state changes", async function () {
     const [request] = await signedRequest();
     await expect(registry.registerWithDeviceSignature(request, "0x1234"))
@@ -121,7 +155,7 @@ describe("DigitalOwnershipRegistryV2", function () {
     expect(await registry.nextNonce(delegatedDevice.address)).to.equal(0);
   });
 
-  it("rejects a device key after its directory expiry", async function () {
+  it("rejects a device key at the exact second of its directory expiry", async function () {
     const expiresAt = BigInt((await time.latest()) + 60);
     const secondDevice = new ethers.Wallet(`0x${"22".repeat(32)}`);
     const addition = {
@@ -138,7 +172,7 @@ describe("DigitalOwnershipRegistryV2", function () {
       await device.signTypedData(directoryDomain, vector.keyAddition.authorizingTypes, addition),
       await secondDevice.signTypedData(directoryDomain, vector.keyAddition.newKeyPossessionTypes, addition),
     );
-    await time.increaseTo(expiresAt);
+    await time.setNextBlockTimestamp(expiresAt);
     const request = { ...vector.registration.value, deviceAddress: secondDevice.address, nonce: "0" };
     const signature = await secondDevice.signTypedData(domain, vector.registration.types, request);
     await expect(registry.registerWithDeviceSignature(request, signature)).to.be.revertedWithCustomError(registry, "InactiveDeviceKey");

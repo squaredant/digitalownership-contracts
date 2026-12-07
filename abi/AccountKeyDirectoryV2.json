@@ -20,6 +20,11 @@
           "internalType": "address",
           "name": "previousDirectory_",
           "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "initialRelayer",
+          "type": "address"
         }
       ],
       "stateMutability": "nonpayable",
@@ -28,6 +33,11 @@
     {
       "inputs": [],
       "name": "AccountAlreadyInitialized",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "AuthorityUpdatesLocked",
       "type": "error"
     },
     {
@@ -130,6 +140,11 @@
     },
     {
       "inputs": [],
+      "name": "InvalidRelayer",
+      "type": "error"
+    },
+    {
+      "inputs": [],
       "name": "InvalidShortString",
       "type": "error"
     },
@@ -177,6 +192,11 @@
       "type": "error"
     },
     {
+      "inputs": [],
+      "name": "UnauthorizedRelayer",
+      "type": "error"
+    },
+    {
       "anonymous": false,
       "inputs": [
         {
@@ -217,6 +237,38 @@
         }
       ],
       "name": "AccountRecovered",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "lockedBy",
+          "type": "address"
+        }
+      ],
+      "name": "AuthoritiesLocked",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "previousAuthority",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "newAuthority",
+          "type": "address"
+        }
+      ],
+      "name": "BootstrapAuthoritySet",
       "type": "event"
     },
     {
@@ -394,6 +446,44 @@
       "type": "event"
     },
     {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "previousAuthority",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "newAuthority",
+          "type": "address"
+        }
+      ],
+      "name": "RecoveryAuthoritySet",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "previousRelayer",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "newRelayer",
+          "type": "address"
+        }
+      ],
+      "name": "RelayerUpdated",
+      "type": "event"
+    },
+    {
       "inputs": [
         {
           "internalType": "bytes32",
@@ -470,6 +560,19 @@
       "name": "addKey",
       "outputs": [],
       "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "authoritiesLocked",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
       "type": "function"
     },
     {
@@ -718,6 +821,13 @@
     },
     {
       "inputs": [],
+      "name": "lockAuthorities",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
       "name": "nextDirectory",
       "outputs": [
         {
@@ -839,6 +949,19 @@
     },
     {
       "inputs": [],
+      "name": "relayer",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
       "name": "renounceOwnership",
       "outputs": [],
       "stateMutability": "nonpayable",
@@ -919,11 +1042,50 @@
       "inputs": [
         {
           "internalType": "address",
+          "name": "newAuthority",
+          "type": "address"
+        }
+      ],
+      "name": "setBootstrapAuthority",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
           "name": "nextDirectory_",
           "type": "address"
         }
       ],
       "name": "setNextDirectory",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "newAuthority",
+          "type": "address"
+        }
+      ],
+      "name": "setRecoveryAuthority",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "newRelayer",
+          "type": "address"
+        }
+      ],
+      "name": "setRelayer",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"

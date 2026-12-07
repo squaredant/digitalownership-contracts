@@ -15,6 +15,11 @@
           "internalType": "address",
           "name": "previousRegistry_",
           "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "initialRelayer",
+          "type": "address"
         }
       ],
       "stateMutability": "nonpayable",
@@ -110,6 +115,11 @@
     },
     {
       "inputs": [],
+      "name": "InvalidRelayer",
+      "type": "error"
+    },
+    {
+      "inputs": [],
       "name": "InvalidShortString",
       "type": "error"
     },
@@ -164,6 +174,11 @@
         }
       ],
       "name": "StringTooLong",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "UnauthorizedRelayer",
       "type": "error"
     },
     {
@@ -264,6 +279,25 @@
         }
       ],
       "name": "RegistryRetired",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "previousRelayer",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "newRelayer",
+          "type": "address"
+        }
+      ],
+      "name": "RelayerUpdated",
       "type": "event"
     },
     {
@@ -589,6 +623,19 @@
     },
     {
       "inputs": [],
+      "name": "relayer",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
       "name": "renounceOwnership",
       "outputs": [],
       "stateMutability": "nonpayable",
@@ -629,6 +676,19 @@
         }
       ],
       "name": "setNextRegistry",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "newRelayer",
+          "type": "address"
+        }
+      ],
+      "name": "setRelayer",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"

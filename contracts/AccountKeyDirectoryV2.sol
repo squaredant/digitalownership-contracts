@@ -82,11 +82,18 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
         "AccountRecoveryAuthorization(bytes32 emailClaimHash,address newDevice,uint64 newDeviceExpiresAt,uint256 nonce,uint64 deadline)"
     );
 
-    address public immutable bootstrapAuthority;
-    address public immutable recoveryAuthority;
+    /// @notice Signs first Approval-device enrolments until authority rotation is locked.
+    /// @dev Mutable only during the controlled onboarding transition; see lockAuthorities().
+    address public bootstrapAuthority;
+    /// @notice Signs account-recovery authorizations until authority rotation is locked.
+    /// @dev Mutable only during the controlled onboarding transition; see lockAuthorities().
+    address public recoveryAuthority;
+    /// @notice Once true, neither authority can ever be changed on this directory.
+    bool public authoritiesLocked;
     bool public retired;
     address public immutable previousDirectory;
     address public nextDirectory;
+    address public relayer;
 
     mapping(bytes32 => mapping(address => KeyRecord)) private keyRecords;
     mapping(bytes32 => bool) private initializedAccounts;
@@ -95,6 +102,7 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
     mapping(bytes32 => mapping(uint32 => uint64)) private epochEndedAt;
     mapping(bytes32 => uint256) private nonces;
     mapping(address => bool) private assignedDeviceAddresses;
+    mapping(address => bool) private assignedAuthorityAddresses;
 
     event InitialKeyAdded(bytes32 indexed emailClaimHash, address indexed deviceAddress, uint32 accountEpoch, DeviceRole role, uint64 activeFrom, uint64 expiresAt);
     event KeyAdded(bytes32 indexed emailClaimHash, address indexed deviceAddress, address indexed authorizedBy, uint32 accountEpoch, DeviceRole role, uint64 activeFrom, uint64 expiresAt);
@@ -102,6 +110,10 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
     event AccountRecovered(bytes32 indexed emailClaimHash, address indexed newDeviceAddress, uint32 previousEpoch, uint32 newEpoch, uint64 recoveredAt, uint64 expiresAt);
     event NextDirectorySet(address indexed nextDirectory);
     event DirectoryRetired(address indexed nextDirectory);
+    event BootstrapAuthoritySet(address indexed previousAuthority, address indexed newAuthority);
+    event RecoveryAuthoritySet(address indexed previousAuthority, address indexed newAuthority);
+    event AuthoritiesLocked(address indexed lockedBy);
+    event RelayerUpdated(address indexed previousRelayer, address indexed newRelayer);
 
     error EmptyEmailClaimHash();
     error InvalidDeviceAddress();
@@ -118,15 +130,23 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
     error DirectoryIsRetired();
     error InvalidDirectory();
     error MustRetireBeforeRenouncingOwnership();
+    error AuthorityUpdatesLocked();
+    error InvalidRelayer();
+    error UnauthorizedRelayer();
 
-    constructor(address bootstrapAuthority_, address recoveryAuthority_, address previousDirectory_)
+    constructor(address bootstrapAuthority_, address recoveryAuthority_, address previousDirectory_, address initialRelayer)
         Ownable(msg.sender)
         EIP712("DigitalOwnershipAccountKeyDirectory", "2")
     {
         if (bootstrapAuthority_ == address(0) || recoveryAuthority_ == address(0)) revert InvalidDeviceAddress();
+        if (initialRelayer == address(0)) revert InvalidRelayer();
         bootstrapAuthority = bootstrapAuthority_;
         recoveryAuthority = recoveryAuthority_;
+        assignedAuthorityAddresses[bootstrapAuthority_] = true;
+        assignedAuthorityAddresses[recoveryAuthority_] = true;
         previousDirectory = previousDirectory_;
+        relayer = initialRelayer;
+        emit RelayerUpdated(address(0), initialRelayer);
     }
 
     modifier activeDirectory() {
@@ -134,11 +154,22 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
         _;
     }
 
+    modifier onlyRelayer() {
+        if (msg.sender != relayer) revert UnauthorizedRelayer();
+        _;
+    }
+
+    function setRelayer(address newRelayer) external onlyOwner activeDirectory {
+        if (newRelayer == address(0)) revert InvalidRelayer();
+        emit RelayerUpdated(relayer, newRelayer);
+        relayer = newRelayer;
+    }
+
     function enrollInitialKey(
         InitialKeyEnrollment calldata request,
         bytes calldata deviceSignature,
         bytes calldata bootstrapAuthoritySignature
-    ) external activeDirectory {
+    ) external activeDirectory onlyRelayer {
         if (initializedAccounts[request.emailClaimHash]) revert AccountAlreadyInitialized();
         _validateAccountAndNewDevice(request.emailClaimHash, request.deviceAddress, request.expiresAt, request.deadline);
         _consumeNonce(request.emailClaimHash, request.nonce);
@@ -158,7 +189,7 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
         emit InitialKeyAdded(request.emailClaimHash, request.deviceAddress, 1, DeviceRole.Approval, uint64(block.timestamp), request.expiresAt);
     }
 
-    function addKey(KeyAddition calldata request, bytes calldata authorizingDeviceSignature, bytes calldata newDevicePossessionSignature) external activeDirectory {
+    function addKey(KeyAddition calldata request, bytes calldata authorizingDeviceSignature, bytes calldata newDevicePossessionSignature) external activeDirectory onlyRelayer {
         _validateDeadline(request.deadline);
         if (!isActiveWithRole(request.emailClaimHash, request.authorizingDevice, uint8(DeviceRole.Approval)) || request.authorizingDevice == request.newDevice) revert InactiveApprovalKey();
         if (request.role == DeviceRole.None) revert InvalidDeviceRole();
@@ -175,7 +206,7 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
         _addKey(request.emailClaimHash, request.newDevice, request.newDeviceExpiresAt, request.authorizingDevice, request.role);
     }
 
-    function revokeKey(KeyRevocation calldata request, bytes calldata authorizingDeviceSignature) external activeDirectory {
+    function revokeKey(KeyRevocation calldata request, bytes calldata authorizingDeviceSignature) external activeDirectory onlyRelayer {
         _validateDeadline(request.deadline);
         if (!isActive(request.emailClaimHash, request.authorizingDevice) || !isActive(request.emailClaimHash, request.deviceToRevoke)) revert InactiveDeviceKey();
         if (request.authorizingDevice != request.deviceToRevoke && !isActiveWithRole(request.emailClaimHash, request.authorizingDevice, uint8(DeviceRole.Approval))) revert InactiveApprovalKey();
@@ -188,7 +219,7 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
         emit KeyRevoked(request.emailClaimHash, request.deviceToRevoke, request.authorizingDevice, uint64(block.timestamp));
     }
 
-    function recoverAccount(AccountRecovery calldata request, bytes calldata newDevicePossessionSignature, bytes calldata recoveryAuthoritySignature) external activeDirectory {
+    function recoverAccount(AccountRecovery calldata request, bytes calldata newDevicePossessionSignature, bytes calldata recoveryAuthoritySignature) external activeDirectory onlyRelayer {
         _validateAccountAndNewDevice(request.emailClaimHash, request.newDevice, request.newDeviceExpiresAt, request.deadline);
         if (!initializedAccounts[request.emailClaimHash]) revert InvalidKeyLifecycleRequest();
         _consumeNonce(request.emailClaimHash, request.nonce);
@@ -256,6 +287,35 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
         emit NextDirectorySet(nextDirectory_);
     }
 
+    /**
+     * @notice Replaces the first-device onboarding authority during the transition to dedicated custody.
+     * @dev This capability is permanently disabled by lockAuthorities(). The replacement address must
+     *      not have been used as a V2 device key or as either authority previously.
+     */
+    function setBootstrapAuthority(address newAuthority) external onlyOwner {
+        _requireAuthorityUpdatesOpen();
+        _setBootstrapAuthority(newAuthority);
+    }
+
+    /**
+     * @notice Replaces the account-recovery authority during the transition to dedicated custody.
+     * @dev This capability is permanently disabled by lockAuthorities().
+     */
+    function setRecoveryAuthority(address newAuthority) external onlyOwner {
+        _requireAuthorityUpdatesOpen();
+        _setRecoveryAuthority(newAuthority);
+    }
+
+    /**
+     * @notice Permanently prevents further onboarding or recovery-authority rotation.
+     * @dev Ownership remains available solely for directory succession and retirement.
+     */
+    function lockAuthorities() external onlyOwner {
+        _requireAuthorityUpdatesOpen();
+        authoritiesLocked = true;
+        emit AuthoritiesLocked(msg.sender);
+    }
+
     function retire(address nextDirectory_) external onlyOwner {
         if (retired) revert DirectoryIsRetired();
         if (nextDirectory_ == address(0)) revert InvalidDirectory();
@@ -275,7 +335,22 @@ contract AccountKeyDirectoryV2 is Ownable, EIP712 {
         if (authorizedBy != address(0)) emit KeyAdded(emailClaimHash, deviceAddress, authorizedBy, epochs[emailClaimHash], role, uint64(block.timestamp), expiresAt);
     }
     function _validateAccountAndNewDevice(bytes32 emailClaimHash, address deviceAddress, uint64 expiresAt, uint64 deadline) private view { if (emailClaimHash == bytes32(0)) revert EmptyEmailClaimHash(); _validateDeadline(deadline); _validateNewDevice(deviceAddress, expiresAt); }
-    function _validateNewDevice(address deviceAddress, uint64 expiresAt) private view { if (deviceAddress == address(0) || deviceAddress == bootstrapAuthority || deviceAddress == recoveryAuthority) revert InvalidDeviceAddress(); if (assignedDeviceAddresses[deviceAddress]) revert DeviceKeyAlreadyAssigned(); if (expiresAt != 0 && expiresAt <= block.timestamp) revert InvalidKeyExpiry(); }
+    function _validateNewDevice(address deviceAddress, uint64 expiresAt) private view { if (deviceAddress == address(0) || assignedAuthorityAddresses[deviceAddress]) revert InvalidDeviceAddress(); if (assignedDeviceAddresses[deviceAddress]) revert DeviceKeyAlreadyAssigned(); if (expiresAt != 0 && expiresAt <= block.timestamp) revert InvalidKeyExpiry(); }
     function _validateDeadline(uint64 deadline) private view { if (deadline == 0 || block.timestamp > deadline) revert ExpiredRequest(); }
     function _consumeNonce(bytes32 emailClaimHash, uint256 nonce) private { uint256 expected = nonces[emailClaimHash]; if (nonce != expected) revert InvalidNonce(expected, nonce); nonces[emailClaimHash] = expected + 1; }
+    function _requireAuthorityUpdatesOpen() private view { if (authoritiesLocked) revert AuthorityUpdatesLocked(); }
+    function _setBootstrapAuthority(address newAuthority) private {
+        if (newAuthority == address(0) || newAuthority == recoveryAuthority || assignedAuthorityAddresses[newAuthority] || assignedDeviceAddresses[newAuthority]) revert InvalidDeviceAddress();
+        address previousAuthority = bootstrapAuthority;
+        bootstrapAuthority = newAuthority;
+        assignedAuthorityAddresses[newAuthority] = true;
+        emit BootstrapAuthoritySet(previousAuthority, newAuthority);
+    }
+    function _setRecoveryAuthority(address newAuthority) private {
+        if (newAuthority == address(0) || newAuthority == bootstrapAuthority || assignedAuthorityAddresses[newAuthority] || assignedDeviceAddresses[newAuthority]) revert InvalidDeviceAddress();
+        address previousAuthority = recoveryAuthority;
+        recoveryAuthority = newAuthority;
+        assignedAuthorityAddresses[newAuthority] = true;
+        emit RecoveryAuthoritySet(previousAuthority, newAuthority);
+    }
 }

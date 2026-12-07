@@ -20,6 +20,7 @@ describe("AccountKeyDirectoryV2", function () {
       vector.addresses.bootstrapAuthority,
       vector.lifecycleAddresses.recoveryAuthority,
       ethers.ZeroAddress,
+      relayer.address,
     );
     await directory.waitForDeployment();
     device = new ethers.Wallet("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
@@ -54,6 +55,27 @@ describe("AccountKeyDirectoryV2", function () {
       recoveryAuthority: await recoveryAuthority.signTypedData(domain, vector.accountRecovery.recoveryAuthorityTypes, recovery),
     };
   }
+
+  it("requires the current relayer for all four lifecycle actions", async function () {
+    const [, replacement] = await ethers.getSigners();
+    const signed = await signatures();
+    const unauthorised = directory.connect(replacement);
+    await expect(unauthorised.enrollInitialKey(signed.enrollment, signed.enrollmentDevice, signed.enrollmentBootstrap))
+      .to.be.revertedWithCustomError(directory, "UnauthorizedRelayer");
+    await expect(unauthorised.addKey(signed.addition, signed.additionAuthorizer, signed.additionPossession))
+      .to.be.revertedWithCustomError(directory, "UnauthorizedRelayer");
+    await expect(unauthorised.revokeKey(signed.revocation, signed.revocationAuthorizer))
+      .to.be.revertedWithCustomError(directory, "UnauthorizedRelayer");
+    await expect(unauthorised.recoverAccount(signed.recovery, signed.recoveryPossession, signed.recoveryAuthority))
+      .to.be.revertedWithCustomError(directory, "UnauthorizedRelayer");
+    await expect(unauthorised.setRelayer(replacement.address)).to.be.revertedWithCustomError(directory, "OwnableUnauthorizedAccount");
+    await expect(directory.setRelayer(ethers.ZeroAddress)).to.be.revertedWithCustomError(directory, "InvalidRelayer");
+    await expect(directory.setRelayer(replacement.address)).to.emit(directory, "RelayerUpdated")
+      .withArgs(relayer.address, replacement.address);
+    await expect(directory.enrollInitialKey(signed.enrollment, signed.enrollmentDevice, signed.enrollmentBootstrap))
+      .to.be.revertedWithCustomError(directory, "UnauthorizedRelayer");
+    await unauthorised.enrollInitialKey(signed.enrollment, signed.enrollmentDevice, signed.enrollmentBootstrap);
+  });
 
   it("records an initial key, replacement, revocation, and recovery history", async function () {
     const signed = await signatures();
@@ -96,6 +118,22 @@ describe("AccountKeyDirectoryV2", function () {
     expect(await directory.wasActiveAt(vector.emailClaimHash, vector.lifecycleAddresses.newDevice, 1, await time.latest())).to.equal(true);
     await time.increase(1);
     expect(await directory.wasActiveAt(vector.emailClaimHash, vector.lifecycleAddresses.newDevice, 1, await time.latest())).to.equal(false);
+
+    const secondReplacement = ethers.Wallet.createRandom();
+    const secondRecovery = {
+      ...signed.recovery,
+      newDevice: secondReplacement.address,
+      nonce: await directory.nextNonce(vector.emailClaimHash),
+    };
+    await directory.recoverAccount(
+      secondRecovery,
+      await secondReplacement.signTypedData(domain, vector.accountRecovery.newKeyPossessionTypes, secondRecovery),
+      await recoveryAuthority.signTypedData(domain, vector.accountRecovery.recoveryAuthorityTypes, secondRecovery),
+    );
+    expect(await directory.accountEpoch(vector.emailClaimHash)).to.equal(3);
+    expect(await directory.nextNonce(vector.emailClaimHash)).to.equal(5);
+    expect(await directory.isActive(vector.emailClaimHash, recoveredDevice.address)).to.equal(false);
+    expect(await directory.isActiveWithRole(vector.emailClaimHash, secondReplacement.address, 1)).to.equal(true);
   });
 
   it("rejects a replayed lifecycle request", async function () {
@@ -137,5 +175,52 @@ describe("AccountKeyDirectoryV2", function () {
       await pipeline.signTypedData(domain, vector.keyAddition.authorizingTypes, attemptedAddition),
       await newDevice.signTypedData(domain, vector.keyAddition.newKeyPossessionTypes, attemptedAddition),
     )).to.be.revertedWithCustomError(directory, "InactiveApprovalKey");
+  });
+
+  it("lets the owner rotate authorities only until they are permanently locked", async function () {
+    const [, nonOwner] = await ethers.getSigners();
+    const nextBootstrap = ethers.Wallet.createRandom();
+    const nextRecovery = ethers.Wallet.createRandom();
+
+    await expect(directory.connect(nonOwner).setBootstrapAuthority(nextBootstrap.address))
+      .to.be.revertedWithCustomError(directory, "OwnableUnauthorizedAccount");
+
+    await expect(directory.setBootstrapAuthority(nextBootstrap.address))
+      .to.emit(directory, "BootstrapAuthoritySet")
+      .withArgs(vector.addresses.bootstrapAuthority, nextBootstrap.address);
+    expect(await directory.bootstrapAuthority()).to.equal(nextBootstrap.address);
+
+    await expect(directory.setRecoveryAuthority(nextRecovery.address))
+      .to.emit(directory, "RecoveryAuthoritySet")
+      .withArgs(vector.lifecycleAddresses.recoveryAuthority, nextRecovery.address);
+    expect(await directory.recoveryAuthority()).to.equal(nextRecovery.address);
+
+    await expect(directory.lockAuthorities())
+      .to.emit(directory, "AuthoritiesLocked").withArgs(relayer.address);
+    expect(await directory.authoritiesLocked()).to.equal(true);
+    await expect(directory.setBootstrapAuthority(ethers.Wallet.createRandom().address))
+      .to.be.revertedWithCustomError(directory, "AuthorityUpdatesLocked");
+    await expect(directory.setRecoveryAuthority(ethers.Wallet.createRandom().address))
+      .to.be.revertedWithCustomError(directory, "AuthorityUpdatesLocked");
+  });
+
+  it("never permits an authority address to be reused as a device key", async function () {
+    const signed = await signatures();
+    await directory.enrollInitialKey(signed.enrollment, signed.enrollmentDevice, signed.enrollmentBootstrap);
+    const formerBootstrap = vector.addresses.bootstrapAuthority;
+    const nextBootstrap = ethers.Wallet.createRandom();
+    await directory.setBootstrapAuthority(nextBootstrap.address);
+
+    const reservedAuthorityAddition = {
+      ...signed.addition,
+      newDevice: formerBootstrap,
+      role: 2,
+      nonce: "1",
+    };
+    await expect(directory.addKey(
+      reservedAuthorityAddition,
+      await device.signTypedData(domain, vector.keyAddition.authorizingTypes, reservedAuthorityAddition),
+      await bootstrap.signTypedData(domain, vector.keyAddition.newKeyPossessionTypes, reservedAuthorityAddition),
+    )).to.be.revertedWithCustomError(directory, "InvalidDeviceAddress");
   });
 });

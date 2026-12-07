@@ -8,11 +8,11 @@ For every published contract release:
 
 1. run `npm ci`, `npm run compile`, and `npm test` from a clean checkout;
 2. include generated ABI JSON for each public contract under
-   `artifacts/contracts/`;
-3. update the applicable `deployments/<network>.json` manifest with the
+   `abi/`;
+3. for a deployed release, publish a versioned network manifest with the
    exact deployment transaction hash, block number, addresses, predecessors,
    and source-release tag;
-4. verify the deployed source on the network explorer and link it from the
+4. for a deployed release, verify the source on the network explorer and link it from the
    release notes;
 5. tag the commit, for example `v2.0.0`; and
 6. configure applications to refer to that immutable tag and the manifest,

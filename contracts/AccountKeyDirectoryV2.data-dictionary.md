@@ -32,8 +32,9 @@ It stores no raw email address, file, filename, or document fingerprint.
 
 | Variable | Visibility | Meaning |
 | --- | --- | --- |
-| `bootstrapAuthority` | `public immutable` | Address allowed to approve only an account's first device key after the service has verified the account email. |
-| `recoveryAuthority` | `public immutable` | Address allowed to approve exceptional account recovery. It is separate from the bootstrap authority and relayer. |
+| `bootstrapAuthority` | `public` | Address allowed to approve only an account's first device key after the service has verified the account email. The owner may rotate it only until `authoritiesLocked` is true. |
+| `recoveryAuthority` | `public` | Address allowed to approve exceptional account recovery. It is separate from the bootstrap authority and relayer. The owner may rotate it only until `authoritiesLocked` is true. |
+| `authoritiesLocked` | `public` | Irreversible authority-rotation lock. Once true, `setBootstrapAuthority` and `setRecoveryAuthority` always revert; directory ownership remains only for succession and retirement. |
 | `retired` | `public` | Whether new key-lifecycle writes are permanently disabled. Historical reads remain available. |
 | `previousDirectory` | `public immutable` | Optional predecessor key-directory address in an explicitly managed directory lifecycle. |
 | `nextDirectory` | `public` | Owner-declared successor key-directory address. |
@@ -45,6 +46,7 @@ It stores no raw email address, file, filename, or document fingerprint.
 | `epochEndedAt[emailClaimHash][epoch]` | `private` | End timestamp for an account recovery epoch; `0` means current. |
 | `nonces[emailClaimHash]` | `private` | Next lifecycle nonce for the claim. Read through `nextNonce`. |
 | `assignedDeviceAddresses[deviceAddress]` | `private` | Prevents one device address being reassigned to any other account or reused after key retirement. |
+| `assignedAuthorityAddresses[authorityAddress]` | `private` | Permanently reserves every current or former bootstrap/recovery authority address so it cannot later become a device key. |
 
 ## EIP-712 type hashes
 
@@ -73,6 +75,9 @@ the chain ID and this contract address.
 | `addKey(request, authorizingDeviceSignature, newDevicePossessionSignature)` | Active approval device plus proposed device | Adds a new device key in the current epoch with an immutable role. It does not revoke the old key automatically. |
 | `revokeKey(request, authorizingDeviceSignature)` | Target key itself, or an active approval device | Marks the target active key revoked immediately. |
 | `recoverAccount(request, newDevicePossessionSignature, recoveryAuthoritySignature)` | New device plus recovery authority | Creates a new epoch and adds a recovery key. All keys from earlier epochs become inactive for future actions. |
+| `setBootstrapAuthority(newAuthority)` | Owner only, before authority lock | Rotates the bootstrap authority during a controlled custody transition. The new address cannot be a device address, previous authority, or the recovery authority. |
+| `setRecoveryAuthority(newAuthority)` | Owner only, before authority lock | Rotates the recovery authority during a controlled custody transition. The new address cannot be a device address, previous authority, or the bootstrap authority. |
+| `lockAuthorities()` | Owner only | Irreversibly disables both authority-rotation functions. This should be called only after the final dedicated authority addresses are verified. |
 | `setNextDirectory(nextDirectory)` | Owner only | Declares a successor directory; does not retire this one. |
 | `retire(nextDirectory)` | Owner only | Declares successor and permanently disables all future key-lifecycle writes. |
 | `owner()`, `transferOwnership()`, `renounceOwnership()` | Inherited `Ownable` | Standard owner operations. Production ownership should be a Safe multisig; renouncing ownership would make lifecycle management impossible. |
@@ -92,8 +97,9 @@ is not the authorization mechanism. The required EIP-712 signatures are.
 | `wasActiveAt(emailClaimHash, deviceAddress, epoch, timestamp)` | Whether the device was authorized at a specified historic timestamp and epoch. It remains available after retirement. |
 | `wasActiveWithRoleAt(emailClaimHash, deviceAddress, epoch, timestamp, expectedRole)` | Historical authorization check including the immutable role. |
 | `nextNonce(emailClaimHash)` | Next required lifecycle nonce. |
-| `bootstrapAuthority()` | Immutable bootstrap authority address. |
-| `recoveryAuthority()` | Immutable recovery authority address. |
+| `bootstrapAuthority()` | Current bootstrap authority address. |
+| `recoveryAuthority()` | Current recovery authority address. |
+| `authoritiesLocked()` | Whether bootstrap/recovery authority rotation has been permanently disabled. |
 | `retired()`, `previousDirectory()`, `nextDirectory()` | Directory lifecycle state. |
 | `eip712Domain()` | Inherited EIP-712 domain metadata. |
 
@@ -107,6 +113,9 @@ is not the authorization mechanism. The required EIP-712 signatures are.
 | `AccountRecovered` | Recovery authority created a new account epoch and recovery device key. |
 | `NextDirectorySet` | Owner declared a successor key directory. |
 | `DirectoryRetired` | Owner permanently stopped new key-lifecycle writes and named a successor. |
+| `BootstrapAuthoritySet` | Owner rotated the bootstrap authority before the irreversible lock. |
+| `RecoveryAuthoritySet` | Owner rotated the recovery authority before the irreversible lock. |
+| `AuthoritiesLocked` | Owner permanently disabled future bootstrap/recovery authority rotation. |
 | `OwnershipTransferred` | Inherited event for an owner change. |
 
 ## Errors
@@ -127,6 +136,7 @@ is not the authorization mechanism. The required EIP-712 signatures are.
 | `InvalidKeyLifecycleRequest` | Recovery was requested for an account with no initial enrolment. |
 | `DirectoryIsRetired` | Attempted a key-lifecycle write after directory retirement. |
 | `InvalidDirectory` | Owner tried to make this directory its own successor. |
+| `AuthorityUpdatesLocked` | Owner tried to rotate an authority after `lockAuthorities()` was called. |
 | `OwnableUnauthorizedAccount` | Inherited `Ownable` error when a non-owner attempts directory lifecycle management. |
 
 ## Non-goals

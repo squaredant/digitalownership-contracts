@@ -49,10 +49,12 @@ contract DigitalOwnershipRegistryV2 is Ownable, EIP712 {
     bool public retired;
     address public immutable previousRegistry;
     address public nextRegistry;
+    address public relayer;
 
     event DocumentRegistered(bytes32 indexed registryKey, bytes32 indexed emailClaimHash, address indexed deviceAddress, address approvalDeviceAddress, uint32 accountEpoch, uint64 registeredAt, AuthorizationMode authorizationMode);
     event NextRegistrySet(address indexed nextRegistry);
     event RegistryRetired(address indexed nextRegistry);
+    event RelayerUpdated(address indexed previousRelayer, address indexed newRelayer);
 
     error EmptyFingerprintCommitment();
     error EmptyEmailClaimHash();
@@ -67,12 +69,28 @@ contract DigitalOwnershipRegistryV2 is Ownable, EIP712 {
     error NotRegistered();
     error RegistryIsRetired();
     error InvalidRegistry();
+    error InvalidRelayer();
+    error UnauthorizedRelayer();
     error MustRetireBeforeRenouncingOwnership();
 
-    constructor(address accountKeyDirectory_, address previousRegistry_) Ownable(msg.sender) EIP712("DigitalOwnershipRegistry", "2") {
+    constructor(address accountKeyDirectory_, address previousRegistry_, address initialRelayer) Ownable(msg.sender) EIP712("DigitalOwnershipRegistry", "2") {
         if (accountKeyDirectory_ == address(0)) revert InvalidRegistry();
+        if (initialRelayer == address(0)) revert InvalidRelayer();
         accountKeyDirectory = IAccountKeyDirectoryV2(accountKeyDirectory_);
         previousRegistry = previousRegistry_;
+        relayer = initialRelayer;
+        emit RelayerUpdated(address(0), initialRelayer);
+    }
+
+    function setRelayer(address newRelayer) external onlyOwner activeRegistry {
+        if (newRelayer == address(0)) revert InvalidRelayer();
+        emit RelayerUpdated(relayer, newRelayer);
+        relayer = newRelayer;
+    }
+
+    modifier onlyRelayer() {
+        if (msg.sender != relayer) revert UnauthorizedRelayer();
+        _;
     }
 
     modifier activeRegistry() {
@@ -80,14 +98,14 @@ contract DigitalOwnershipRegistryV2 is Ownable, EIP712 {
         _;
     }
 
-    function registerWithDeviceSignature(RegistrationRequest calldata request, bytes calldata deviceSignature) external activeRegistry {
+    function registerWithDeviceSignature(RegistrationRequest calldata request, bytes calldata deviceSignature) external activeRegistry onlyRelayer {
         _validateRequest(request, ROLE_DELEGATED);
         _validatePipelineSignature(request, deviceSignature);
         _recordRegistration(request, address(0), AuthorizationMode.DelegatedDevice);
     }
 
     /// @notice Registers a pipeline-signed request only after a separate account approval device signs that exact request.
-    function registerWithAccountApproval(RegistrationRequest calldata request, bytes calldata pipelineSignature, bytes calldata approvalSignature) external activeRegistry {
+    function registerWithAccountApproval(RegistrationRequest calldata request, bytes calldata pipelineSignature, bytes calldata approvalSignature) external activeRegistry onlyRelayer {
         _validateRequest(request, ROLE_PIPELINE);
         _validatePipelineSignature(request, pipelineSignature);
         bytes32 approvalDigest = _hashTypedDataV4(keccak256(abi.encode(
