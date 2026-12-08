@@ -1,0 +1,33 @@
+{
+  "schema": "digitalownership-v2-contract-deployment-v1",
+  "network": "arbitrum-one",
+  "chainId": 42161,
+  "status": "production",
+  "sourceRelease": "v2.0.0-rc.1",
+  "sourceCommit": "53a541e2bb9aab5ce4a1510488c8e989b7f50bbe",
+  "accountKeyDirectory": {
+    "contract": "AccountKeyDirectoryV2",
+    "address": "0xaB784A15053Cd36953B44820015f2E0eA3b880a2",
+    "deploymentTransactionHash": "0x10fa954f82ba4dac124c29d30e90ecc67995ff531a5de8329fd5f6283a46c22b",
+    "deploymentBlock": 531360696,
+    "deployedBytecodeKeccak256": "0x2167b1fba4e115c92cfea8c82472f86e7ff984d09cc3de57ef81a81ff9556a41",
+    "initialOwner": "0xAF299cB9cD68604b40b3F5a07A1267C0F3fD376F",
+    "initialRelayer": "0x20E8D2Ca4b1d2f7CdFfB232fa9B1df62Bf81732F",
+    "explorerUrl": "https://arbiscan.io/address/0xaB784A15053Cd36953B44820015f2E0eA3b880a2#code",
+    "previousDirectory": "0x0000000000000000000000000000000000000000",
+    "initialBootstrapAuthority": "0xeeC830963342E8D136F38d21e2c31F3058DE9732",
+    "initialRecoveryAuthority": "0xfdB29825E60955c241274c7C8dfD79238171554E"
+  },
+  "registry": {
+    "contract": "DigitalOwnershipRegistryV2",
+    "address": "0xD431960d7FeE7F8Ce2760CFD34eC74e991ed58A7",
+    "deploymentTransactionHash": "0x53e993f43329f4af394e7d025cce11b786af72ad66be460ef3f30c529649cea5",
+    "deploymentBlock": 531361255,
+    "deployedBytecodeKeccak256": "0x9434f3ad70c03eac82b4d7ebea93d82cb1041e55f1281ba1070d190945121791",
+    "initialOwner": "0xAF299cB9cD68604b40b3F5a07A1267C0F3fD376F",
+    "initialRelayer": "0x20E8D2Ca4b1d2f7CdFfB232fa9B1df62Bf81732F",
+    "explorerUrl": "https://arbiscan.io/address/0xD431960d7FeE7F8Ce2760CFD34eC74e991ed58A7#code",
+    "previousRegistry": "0x0000000000000000000000000000000000000000",
+    "accountKeyDirectory": "0xaB784A15053Cd36953B44820015f2E0eA3b880a2"
+  }
+}

@@ -41,6 +41,7 @@ keys, passphrases, account credentials, and credits are not contract data.
 - [DigitalOwnershipRegistryV2 data dictionary](contracts/DigitalOwnershipRegistryV2.data-dictionary.md)
 - [Release policy](docs/RELEASE-POLICY.md)
 - [Pilot candidate build record](docs/PILOT-BUILD.md)
+- [Arbitrum One production deployment manifest](deployments/arbitrum-one.json)
 - [Earlier Arbitrum Sepolia staging manifest](deployments/arbitrum-sepolia.json)
 
 ## Build and test
