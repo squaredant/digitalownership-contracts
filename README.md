@@ -63,14 +63,19 @@ npm run deploy:v2:arbitrum-sepolia
 Deployment is an operator action. Review constructor authorities, ownership,
 explorer verification, and the release policy before broadcasting.
 
-## Client integration
+## Connect an application
 
-Applications should pin a release tag, for example:
+If you use the DigitalOwnership CLI or WordPress plugin to register files,
+connect it to the production DigitalOwnership service. The service supplies
+the active contract addresses.
 
-```text
-https://github.com/squaredant/digitalownership-contracts/tree/v2.0.0
-```
+If your application reads the blockchain directly, use the
+[Arbitrum One deployment manifest](deployments/arbitrum-one.json). It lists
+chain ID `42161`, the Registry address for registration records, and the
+Directory address for device authorization. For older evidence, use the
+contract addresses recorded in its receipt.
 
-They should record the matching contract addresses from the network deployment
-manifest. Do not use a Git submodule: it complicates application installation
-without improving on a pinned tag and verified ABI.
+Use the ABI from [the deployed source release](https://github.com/squaredant/digitalownership-contracts/tree/v2.0.0-rc.1/abi).
+An ABI tells your application how to call a contract and read its response.
+Referencing the exact release keeps that interface tied to the deployed
+contract build.
